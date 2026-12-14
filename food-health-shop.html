@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eat Smart Shop</title>
+<meta name="claude:search" content="A mini grocery store game. Every shopper starts with a $100 balance, adds foods to a cart and checks out. After buying, a report shows possible long-term health risks and benefits of that diet. Similar to a nutrition simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2a22;--mut:#6b7a70;--ac:#2e8b57;--bd:#dfe5df;--bad:#c0392b;--badbg:#fdecea;--good:#1e7a46;--goodbg:#e6f5ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121815;--card:#1b241f;--tx:#e8efe9;--mut:#9aa9a0;--ac:#4cc287;--bd:#2c3a32;--bad:#ff8a7a;--badbg:#3a1f1c;--good:#6fdca0;--goodbg:#173326;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121815;--card:#1b241f;--tx:#e8efe9;--mut:#9aa9a0;--ac:#4cc287;--bd:#2c3a32;--bad:#ff8a7a;--badbg:#3a1f1c;--good:#6fdca0;--goodbg:#173326;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+h1{font-size:18px;margin:0}
+.bal{font-weight:700;color:var(--ac);font-size:18px}
+main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:760px){main.shop{grid-template-columns:2fr 1fr}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.p{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center}
+.p .e{font-size:34px}.p .n{font-weight:600;margin:4px 0 2px}.p .pr{color:var(--mut);margin-bottom:8px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#fff;padding:6px 12px}
+button.o{background:transparent;color:var(--ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.cart{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;align-self:start}
+.cart h2,.rep h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--bd)}
+.q{display:flex;align-items:center;gap:6px}.q button{padding:0 8px}
+.tot{display:flex;justify-content:space-between;font-weight:700;margin:12px 0}
+.mut{color:var(--mut)}
+.rep{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.score{font-size:40px;font-weight:800}
+.item{border-radius:10px;padding:10px 12px;margin:8px 0}
+.item.bad{background:var(--badbg);color:var(--bad)}.item.good{background:var(--goodbg);color:var(--good)}
+.item b{display:block}.item span{color:var(--tx);font-size:14px}
+.note{font-size:12px;color:var(--mut);margin-top:14px}
+</style>
+</head>
+<body>
+<header><h1>🛒 Eat Smart Shop</h1><div class="bal" id="bal"></div></header>
+<main id="app"></main>
+<script>
+const P=[
+["Milk","🥛",2.5,{calcium:3,protein:1}],["Cheese","🧀",4,{calcium:2,satfat:2,sodium:1}],["Yogurt","🥣",2,{calcium:2,protein:1}],
+["Apples","🍎",3,{fiber:2,vitC:1}],["Oranges","🍊",3.5,{vitC:3,fiber:1}],["Broccoli","🥦",2.5,{vitC:2,fiber:2,iron:1,calcium:1}],
+["Spinach","🥬",2.5,{iron:2,fiber:1,vitC:1}],["Carrots","🥕",1.5,{fiber:2}],["Salmon","🐟",9,{omega3:3,protein:3}],
+["Chicken","🍗",6,{protein:3}],["Eggs","🥚",4,{protein:2,iron:1}],["Beans","🫘",2,{fiber:3,protein:2,iron:2}],
+["Oatmeal","🌾",3,{fiber:3}],["White bread","🍞",2,{sugar:1,processed:1}],["Soda","🥤",1.5,{sugar:3,processed:2}],
+["Chips","🍟",3,{satfat:2,sodium:3,processed:2}],["Candy","🍬",2,{sugar:3,processed:1}],["Fast-food burger","🍔",6,{satfat:3,sodium:3,processed:3}],
+["Sausages","🌭",5,{satfat:2,sodium:3,processed:3}],["Ice cream","🍦",4,{sugar:2,satfat:2}],["Nuts","🥜",5,{omega3:1,protein:2,fiber:1}]];
+const START=100;let money=START,cart={},done=false;
+const $=s=>document.querySelector(s),fmt=n=>"$"+n.toFixed(2);
+const total=()=>Object.entries(cart).reduce((s,[i,q])=>s+P[i][2]*q,0);
+const count=()=>Object.values(cart).reduce((a,b)=>a+b,0);
+function add(i,d){const q=(cart[i]||0)+d;if(q<=0)delete cart[i];else{if(d>0&&total()+P[i][2]>money+1e-9)return;cart[i]=q}render()}
+function buy(){if(!count())return;money-=total();done=true;render()}
+function reset(){money=START;cart={};done=false;render()}
+function analyze(){
+const T={},n=count();
+Object.entries(cart).forEach(([i,q])=>{for(const k in P[i][3])T[k]=(T[k]||0)+P[i][3][k]*q});
+const g=k=>T[k]||0,a=k=>g(k)/n,bad=[],good=[];
+if(a("sugar")>=1)bad.push(["Type 2 diabetes & tooth decay","Lots of sugary food and drinks keeps blood sugar spiking."]);
+if(a("sodium")>=.8)bad.push(["High blood pressure","Too much salt strains your heart and kidneys over time."]);
+if(a("satfat")>=.8)bad.push(["High cholesterol & heart disease","Saturated fat raises LDL cholesterol and clogs arteries."]);
+if(a("processed")>=.8)bad.push(["Obesity & chronic inflammation","Ultra-processed food is calorie-dense and low in nutrients."]);
+if(g("fiber")<n*.6)bad.push(["Constipation & poor gut health","Too little fiber slows digestion and feeds bad gut bacteria."]);
+if(g("calcium")<2)bad.push(["Weak bones (osteoporosis later in life)","Almost no calcium sources in your diet."]);
+if(g("vitC")<2)bad.push(["Weak immunity","Low vitamin C means more colds and slower healing."]);
+if(g("iron")<2)bad.push(["Anemia & constant tiredness","Not enough iron-rich foods for healthy blood."]);
+if(g("omega3")<1)bad.push(["Higher heart & brain risk","No omega-3 sources such as fish or nuts."]);
+if(g("calcium")>=4)good.push(["Stronger bones & teeth","Milk, cheese and yogurt supply calcium for bone density."]);
+if(g("fiber")>=6)good.push(["Healthy digestion & lower cholesterol","Fiber-rich foods keep your gut and heart happy."]);
+if(g("vitC")>=4)good.push(["Stronger immune system","Vitamin C helps fight infections and heal wounds."]);
+if(g("protein")>=6)good.push(["Muscle growth & repair","Good protein intake maintains muscle as you age."]);
+if(g("omega3")>=3)good.push(["Better heart & brain health","Omega-3 fats reduce inflammation and support memory."]);
+if(g("iron")>=3)good.push(["More energy","Iron keeps blood oxygenated and lowers anemia risk."]);
+const score=Math.max(0,Math.min(100,Math.round(50+good.length*10-bad.length*9)));
+return{bad,good,score}}
+function render(){
+$("#bal").textContent="Balance: "+fmt(money-(done?0:total()));
+const app=$("#app");
+if(done){const r=analyze();
+app.className="";
+app.innerHTML=`<div class="rep"><h2>Your diet report 🩺</h2>
+<div class="score" style="color:${r.score>=60?'var(--good)':r.score>=40?'var(--mut)':'var(--bad)'}">${r.score}/100</div><div class="mut">Health score if you eat like this for years</div>
+<h2 style="margin-top:16px">⚠️ Possible future problems</h2>
+${r.bad.map(x=>`<div class="item bad"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")||'<div class="mut">None found. Great job!</div>'}
+<h2 style="margin-top:16px">✅ What can improve</h2>
+${r.good.map(x=>`<div class="item good"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")||'<div class="mut">No clear benefits. Try adding more variety.</div>'}
+<p style="margin-top:16px"><button onclick="reset()">Shop again with $100</button></p>
+<div class="note">Educational simulation only, not medical advice.</div></div>`;return}
+app.className="shop";
+const left=money-total();
+app.innerHTML=`<div class="grid">${P.map((p,i)=>`<div class="p"><div class="e">${p[1]}</div><div class="n">${p[0]}</div><div class="pr">${fmt(p[2])}</div><button ${p[2]>left+1e-9?"disabled":""} onclick="add(${i},1)">Add</button></div>`).join("")}</div>
+<div class="cart"><h2>Cart (${count()})</h2>
+${Object.entries(cart).map(([i,q])=>`<div class="row"><span>${P[i][1]} ${P[i][0]}</span><span class="q"><button class="o" onclick="add(${i},-1)">−</button>${q}<button class="o" ${P[i][2]>left+1e-9?"disabled":""} onclick="add(${i},1)">+</button></span></div>`).join("")||'<div class="mut">Your cart is empty.</div>'}
+<div class="tot"><span>Total</span><span>${fmt(total())}</span></div>
+<button style="width:100%" ${count()?"":"disabled"} onclick="buy()">Buy &amp; see health report</button></div>`}
+render();
+</script>
+</body>
+</html>
